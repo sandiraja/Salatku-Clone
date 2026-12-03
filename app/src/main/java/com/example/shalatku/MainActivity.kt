@@ -24,7 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.example.shalatku.ui.theme.ShalatkuTheme
+
 
 // Material "expanded" width breakpoint (M11): at this width or more, Home shows two panes.
 private const val EXPANDED_WIDTH_DP = 840
@@ -78,6 +83,7 @@ fun ShalatkuApp(viewModel: SalatKuViewModel = viewModel()) {
                     label = { Text("Log") }
                 )
             }
+
         }
     ) { innerPadding ->
         // innerPadding is used only inside this lambda and applied once, to the active screen.
@@ -90,14 +96,13 @@ fun ShalatkuApp(viewModel: SalatKuViewModel = viewModel()) {
                 modifier = contentModifier,
                 expanded = expanded
             )
-            1 -> TrackerScreen(
-                prayers = uiState.prayers,
-                donePrayers = uiState.donePrayers,
-                doneCount = uiState.doneCount,
-                onToggle = { viewModel.onEvent(SalatKuEvent.PrayerToggled(it)) },
-                onClear = { viewModel.onEvent(SalatKuEvent.PrayersCleared) },
+
+            1 -> TrackerTabWithDetail(
+                viewModel,
+                uiState,
                 modifier = contentModifier
             )
+
             2 -> TasbihScreen(
                 count = uiState.tasbihCount,
                 rounds = uiState.completedRounds,
@@ -107,7 +112,41 @@ fun ShalatkuApp(viewModel: SalatKuViewModel = viewModel()) {
                 onSelectRoundSize = { viewModel.onEvent(SalatKuEvent.RoundSizeSelected(it)) },
                 modifier = contentModifier
             )
+
             3 -> LogScreen(cells = sampleLog, modifier = contentModifier)
         }
     }
 }
+    fun getPrayerByName(uiState: SalatKuUiState, name: String): Prayer? =
+        uiState.prayers.find { it.name == name }
+
+    @Composable
+    fun TrackerTabWithDetail(
+        viewModel: SalatKuViewModel,
+        uiState: SalatKuUiState,
+        modifier: Modifier = Modifier
+    ) {
+        val navController = rememberNavController()
+        NavHost(navController = navController, startDestination = Home, modifier = modifier) {
+            composable<Home> {
+                TrackerScreen(
+                    prayers = uiState.prayers,
+                    donePrayers = uiState.donePrayers,
+                    doneCount = uiState.doneCount,
+                    onToggle = { viewModel.onEvent(SalatKuEvent.PrayerToggled(it)) },
+                    onClear = { viewModel.onEvent(SalatKuEvent.PrayersCleared) },
+                    onPrayerClick = { name -> navController.navigate(PrayerDetail(name)) },
+                    modifier = Modifier
+                )
+            }
+            composable<PrayerDetail> { backStackEntry ->
+                val route = backStackEntry.toRoute<PrayerDetail>()
+                PrayerDetailScreen(
+                    prayer = getPrayerByName(uiState, route.name),
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
+    }
+
+
